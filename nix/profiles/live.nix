@@ -339,7 +339,6 @@ let
 in
 {
   imports = [ ../modules/community.nix ];
-  abora.community.reminders = false;
   system.stateVersion = "26.05";
   nixpkgs.config.allowUnfree = true;
   networking.hostName = "abora";

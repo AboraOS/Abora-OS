@@ -1,17 +1,11 @@
 #!/usr/bin/env python3
-"""Local survey, learning progress, and optional desktop reminder."""
+"""Learn Nix / NixOS: a short course with saved progress."""
 
 import argparse
-import csv
-import io
 import json
-import math
 import os
 from pathlib import Path
-import subprocess
 import tempfile
-import time
-from urllib.parse import urlparse
 
 
 LANGUAGE_URL = "https://nix.dev/tutorials/nix-language"
@@ -94,46 +88,6 @@ def write_state(name, **updates):
             os.unlink(temporary)
 
 
-def reminders_enabled(state):
-    return not any(state.get(key) for key in ("do_not_prompt", "exported", "submitted"))
-
-
-def reminder_preference(enabled, now):
-    if not enabled:
-        return {"do_not_prompt": True}
-    return {"do_not_prompt": False, "exported": False, "submitted": False,
-            "next_prompt": now + 7 * 86400}
-
-
-def reminder_due(state, now):
-    if not reminders_enabled(state):
-        return False
-    stamp = state.get("next_prompt", 0)
-    if not isinstance(stamp, (int, float)) or not math.isfinite(stamp):
-        stamp = 0
-    return now >= stamp
-
-
-def survey_url():
-    value = os.environ.get("ABORA_SURVEY_URL", "").strip()
-    try:
-        parsed = urlparse(value)
-    except ValueError:
-        return ""
-    return value if parsed.scheme == "https" and parsed.hostname and not parsed.username else ""
-
-
-def survey_csv(usage, rating, feedback):
-    # CSV quoting alone does not stop spreadsheet formula interpretation.
-    def cell(value):
-        return "'" + value if value.lstrip().startswith(("=", "+", "-", "@")) or value.startswith(("\t", "\r", "\n")) else value
-    out = io.StringIO(newline="")
-    writer = csv.writer(out)
-    writer.writerow(["schema_version", "usage", "rating", "feedback"])
-    writer.writerow(["1", cell(usage), str(rating), cell(feedback)])
-    return out.getvalue()
-
-
 def completed_lessons(state):
     values = state.get("completed", [])
     if not isinstance(values, list):
@@ -146,7 +100,7 @@ def resume_lesson(state):
     return next((i for i in range(len(LESSONS)) if i not in done), len(LESSONS) - 1)
 
 
-def run_gui(mode):
+def run_gui():
     import gi
     gi.require_version("Gtk", "4.0")
     gi.require_version("Adw", "1")
@@ -154,24 +108,21 @@ def run_gui(mode):
 
     class Application(Adw.Application):
         def __init__(self):
-            super().__init__(application_id="org.abora.LearnNix" if mode == "learn" else "org.abora.Survey")
-            self.lesson = resume_lesson(read_state("learn-nix")) if mode == "learn" else 0
+            super().__init__(application_id="org.abora.LearnNix")
+            self.lesson = resume_lesson(read_state("learn-nix"))
 
         def do_activate(self):
             if self.props.active_window:
                 self.props.active_window.present()
                 return
-            self.window = Adw.ApplicationWindow(application=self, title="Learn Nix / NixOS" if mode == "learn" else "Abora Survey")
+            self.window = Adw.ApplicationWindow(application=self, title="Learn Nix / NixOS")
             self.window.set_default_size(620, 650)
             toolbar = Adw.ToolbarView()
             toolbar.add_top_bar(Adw.HeaderBar())
             self.page = Adw.PreferencesPage()
             toolbar.set_content(self.page)
             self.window.set_content(toolbar)
-            if mode == "learn":
-                self.show_lesson()
-            else:
-                self.show_survey()
+            self.show_lesson()
             self.window.present()
 
         def message(self, title, body):
@@ -224,59 +175,6 @@ def run_gui(mode):
             chooser.connect("response", response)
             chooser.show()
 
-        def show_survey(self):
-            group = self.group("Your experience", "Optional. Only the answers below are exported. No device details, logs or identifiers are collected. Nothing is uploaded.")
-            usage = Adw.ComboRow(title="Time using Abora", model=Gtk.StringList.new(["Trying it today", "Less than a month", "One month or longer"]))
-            group.add(usage)
-            rating = Adw.ComboRow(title="Overall experience", model=Gtk.StringList.new(["1 - Poor", "2", "3 - Okay", "4", "5 - Great"]))
-            rating.set_selected(2)
-            group.add(rating)
-            feedback = Adw.EntryRow(title="Feedback (optional)")
-            group.add(feedback)
-            consent = Gtk.CheckButton(label="I reviewed my answers and want to export them", margin_top=12)
-            group.add(consent)
-            export = self.button(group, "Export CSV", lambda _b: self.save_file(
-                "abora-survey.csv", survey_csv(usage.get_selected_item().get_string(), rating.get_selected() + 1, feedback.get_text()),
-                self.survey_exported))
-            export.set_sensitive(False)
-            consent.connect("toggled", lambda widget: export.set_sensitive(widget.get_active()))
-            for field, signal in ((usage, "notify::selected"), (rating, "notify::selected"), (feedback, "changed")):
-                field.connect(signal, lambda *_args: consent.set_active(False))
-            url = survey_url()
-            if url:
-                online = self.group("Online survey", "The browser opens the form provider. No local answers are attached; its privacy policy applies.")
-                online.add(Gtk.LinkButton(uri=url, label="Open Survey"))
-                self.button(online, "I submitted the form", lambda _b: self.finish_survey(submitted=True))
-            reminders = self.group("Reminders")
-            enabled = Gtk.Switch(valign=Gtk.Align.CENTER, active=reminders_enabled(read_state("survey")))
-            self.reminder_switch = enabled
-            row = Adw.ActionRow(title="Survey reminders")
-            row.add_suffix(enabled)
-            reminders.add(row)
-            self.reminder_handler = enabled.connect("notify::active", self.change_reminders)
-            self.button(reminders, "Remind me in a week", lambda _b: self.finish_survey(**reminder_preference(True, time.time())))
-
-        def sync_reminders(self):
-            widget = self.reminder_switch
-            widget.handler_block(self.reminder_handler)
-            try:
-                widget.set_active(reminders_enabled(read_state("survey")))
-            finally:
-                widget.handler_unblock(self.reminder_handler)
-
-        def change_reminders(self, widget, _property):
-            self.persist("survey", **reminder_preference(widget.get_active(), time.time()))
-            # A failed write must not leave the switch displaying an unsaved choice.
-            self.sync_reminders()
-
-        def survey_exported(self):
-            self.persist("survey", exported=True)
-            self.sync_reminders()
-
-        def finish_survey(self, **updates):
-            if self.persist("survey", **updates):
-                self.window.close()
-
         def show_lesson(self):
             if hasattr(self, "lesson_group"):
                 self.page.remove(self.lesson_group)
@@ -324,26 +222,13 @@ def run_gui(mode):
     return Application().run([])
 
 
-def notify():
-    # One nudge per week, never a popup window or a background data upload.
-    state = read_state("survey")
-    now = time.time()
-    if not reminder_due(state, now):
-        return 0
-    result = subprocess.run(["notify-send", "--app-name=Abora Survey", "--icon=dialog-question",
-                             "How is Abora working for you?", "Open Abora Survey from your applications to share optional feedback or disable reminders."], check=False, timeout=15)
-    if result.returncode == 0:
-        write_state("survey", next_prompt=now + 7 * 86400)
-    return result.returncode
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["survey", "learn", "notify"], nargs="?", default="survey")
-    mode = parser.parse_args().mode
+    parser.add_argument("mode", choices=["learn"], nargs="?", default="learn")
+    parser.parse_args()
     try:
-        return notify() if mode == "notify" else run_gui(mode)
-    except (OSError, subprocess.TimeoutExpired) as exc:
+        return run_gui()
+    except OSError as exc:
         parser.exit(1, f"Abora: {exc}\n")
 
 
