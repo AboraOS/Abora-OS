@@ -13,6 +13,9 @@ let
     export PATH="${pkgs.libnotify}/bin:$PATH"
     export ABORA_SURVEY_URL=${lib.escapeShellArg config.abora.community.surveyUrl}
     export GSK_RENDERER="''${GSK_RENDERER:-cairo}"
+    # The light-theme session setup exports GTK_THEME=Adwaita for older GTK
+    # apps; libadwaita apps then lose their own styling, so don't pass it on.
+    unset GTK_THEME
     exec ${python}/bin/python3 ${source} ${mode} "$@"
   '';
   survey = command "abora-survey" "survey";

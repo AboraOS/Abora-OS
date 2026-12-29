@@ -490,6 +490,13 @@ class WelcomeWindow(Adw.ApplicationWindow):
         if error:
             self._update_row.set_title('Could not check for updates')
             self._update_row.set_subtitle(error)
+        elif available_ref == 'edge':
+            # Edge is a moving branch, not a version: the updater can't tell
+            # whether this system already has its newest build.
+            self._update_available = available_ref
+            self._update_row.set_title("You're on the edge channel")
+            self._update_row.set_subtitle('Edge gets new test builds often. "Update Now" installs the newest one.')
+            self._update_btn.set_sensitive(True)
         elif available_ref:
             self._update_available = available_ref
             self._update_row.set_title(f'Update available: {available_ref}')
