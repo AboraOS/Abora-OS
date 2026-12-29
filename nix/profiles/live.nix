@@ -137,6 +137,48 @@ let
       ABORA_RELEASE_STAGE=${releaseStage} \
       ${installerRunner} "$@"
   '';
+  # The graphical installer, a preview next to the TUI. It runs as the live
+  # user and starts the same install engine (/etc/abora/installer.sh --batch)
+  # as root through sudo once you confirm.
+  # The live ISO has no desktop: with no display to open on, the installer
+  # starts its own one-window Wayland session (cage). Graphics drivers are off
+  # on the ISO, so both draw in software, which is plenty for an installer.
+  aboraInstallGui = pkgs.writeShellScriptBin "abora-install-gui" ''
+    if [ -z "''${WAYLAND_DISPLAY:-}" ] && [ -z "''${DISPLAY:-}" ]; then
+      # The TUI on tty1 runs from a service, not a login session: no runtime
+      # folder of its own, and the screen is opened through seatd.
+      if [ -z "''${XDG_RUNTIME_DIR:-}" ] || [ ! -w "$XDG_RUNTIME_DIR" ]; then
+        XDG_RUNTIME_DIR="$(mktemp -d /tmp/abora-gui-XXXXXX)" || exit 1
+        export XDG_RUNTIME_DIR
+      fi
+      export WLR_RENDERER=pixman WLR_NO_HARDWARE_CURSORS=1 GSK_RENDERER=cairo
+      exec ${pkgs.cage}/bin/cage -s -- "$0" "$@"
+    fi
+    export XDG_DATA_DIRS="${pkgs.adwaita-icon-theme}/share:${pkgs.hicolor-icon-theme}/share''${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}"
+    exec env \
+      ABORA_INSTALLER=/etc/abora/installer.sh \
+      ABORA_DESKTOP_PROFILES_LIB=/etc/abora/desktop-profiles.sh \
+      ABORA_APP_CATALOG_LIB=/etc/abora/app-catalog.sh \
+      ABORA_EDITION="''${ABORA_EDITION:-${selectedEdition.id}}" \
+      ABORA_DEFAULT_DESKTOP="''${ABORA_DEFAULT_DESKTOP:-${selectedEdition.desktop}}" \
+      ABORA_RELEASE_STAGE=${releaseStage} \
+      ${pkgs.abora-installer-gui}/bin/abora-installer-gui "$@"
+  '';
+  aboraInstallGuiDesktopPkg = pkgs.runCommandLocal "abora-install-gui-desktop" { } ''
+    mkdir -p "$out/share/applications"
+    cat > "$out/share/applications/abora-install-gui.desktop" <<'EOF'
+    [Desktop Entry]
+    Type=Application
+    Name=Install Abora OS (graphical preview)
+    Comment=The new graphical installer. The terminal installer is still the default.
+    Icon=system-software-install
+    Exec=abora-install-gui
+    Terminal=false
+    Categories=System;
+    Keywords=install;installer;setup;abora;
+    StartupNotify=true
+    EOF
+  '';
   aboraSetup = pkgs.writeShellScriptBin "abora-setup" ''
     exec ${aboraInstall}/bin/abora-install "$@"
   '';
@@ -481,6 +523,8 @@ in
     aboraSessionSetup
     aboraSetup
     aboraSetupDesktopPkg
+    aboraInstallGui
+    aboraInstallGuiDesktopPkg
     aboraSupportReport
     aboraUpdate
     aboraWelcome
@@ -860,6 +904,12 @@ in
     users = [ "liveuser" "aboraos" ];
     commands = [{ command = "ALL"; options = [ "NOPASSWD" ]; }];
   }];
+
+  # seatd lets the graphical installer preview open the screen from tty1.
+  services.seatd.enable = true;
+
+  # Fonts for the graphical installer preview (the live ISO is otherwise console-only).
+  fonts.packages = [ pkgs.dejavu_fonts pkgs.cantarell-fonts ];
 
   # ── Installer live environment ──────────────────────────────────────────────
   # The live ISO is installer-first: tty1 is owned by the direct bash Abora

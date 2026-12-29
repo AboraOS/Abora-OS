@@ -3566,9 +3566,12 @@ progress_line() {
     empty=$(( width - filled ))
     printf '  '
     printf '%b' "$CW"
-    printf '%*s' "$filled" '' | tr ' ' '█'
+    # Not tr: it works byte by byte, and █ and ░ are 3 bytes each, so it
+    # printed broken characters.
+    local i
+    for ((i = 0; i < filled; i++)); do printf '█'; done
     printf '%b' "$CG"
-    printf '%*s' "$empty" '' | tr ' ' '░'
+    for ((i = 0; i < empty; i++)); do printf '░'; done
     printf '%b  %b%3d%%%b  %b%s%b\n' "$R" "${B}${CS}" "$percent" "$R" "$CC" "$label" "$R"
 }
 
@@ -4283,6 +4286,18 @@ source_build_menu() {
     [[ "$MENU_RESULT" -eq 0 ]] && open_live_terminal
 }
 
+# The Abora 5 graphical installer, if this ISO has it. It opens its own
+# window session and comes back here when it's closed.
+open_graphical_installer() {
+    if ! command -v abora-install-gui >/dev/null 2>&1; then
+        warn "This ISO doesn't have the graphical installer."
+        pause
+        return 0
+    fi
+    clear 2>/dev/null || true
+    abora-install-gui || { warn "The graphical installer closed with an error."; pause; }
+}
+
 release_welcome() {
     while true; do
         release_header "Welcome"
@@ -4291,16 +4306,18 @@ release_welcome() {
         printf '\n'
         menu "Start" \
             "Install Abora OS|Guided install to a disk" \
+            "Graphical installer (preview)|Try the new installer; this one stays the default" \
             "Open terminal|Drop to the live environment shell" \
             "Debug installer|View logs, run hardware tests, or collect a report" \
             "Build from source|Advanced commands for compiling Abora yourself" \
             "Exit|Stay in the live shell"
         case "$MENU_RESULT" in
             0) return 0 ;;
-            1) open_live_terminal ;;
-            2) debug_tools_menu ;;
-            3) source_build_menu ;;
-            4)
+            1) open_graphical_installer ;;
+            2) open_live_terminal ;;
+            3) debug_tools_menu ;;
+            4) source_build_menu ;;
+            5)
                 printf '\n'
                 ok "Live shell selected. Run abora-install to return."
                 exit 0
