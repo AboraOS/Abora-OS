@@ -214,20 +214,6 @@ let
     cp ${../../assets/bootloader/background.png} "$out/background.png"
     cp ${../../assets/bootloader/theme.txt} "$out/theme.txt"
   '';
-  aboraPlymouthTheme = pkgs.runCommandLocal "abora-plymouth-theme" { } ''
-    mkdir -p "$out/share/plymouth/themes/abora"
-    cp ${../../assets/plymouth/abora.plymouth} "$out/share/plymouth/themes/abora/abora.plymouth"
-    cp ${../../assets/plymouth/abora.script} "$out/share/plymouth/themes/abora/abora.script"
-    cp ${../../assets/plymouth/abora-logo.png} "$out/share/plymouth/themes/abora/abora-logo.png"
-    cp ${../../assets/plymouth/bar-fill.png} "$out/share/plymouth/themes/abora/bar-fill.png"
-    cp ${../../assets/plymouth/bar-track.png} "$out/share/plymouth/themes/abora/bar-track.png"
-    theme=$out/share/plymouth/themes/abora
-    chmod u+w "$theme/abora.plymouth"
-    # Plymouth resolves ScriptFile/ImageDir against its working directory, not the
-    # theme folder, so relative paths load nothing (a black splash). NixOS rewrites
-    # these store paths when it copies the theme into the initrd.
-    sed -i -e "s|^ImageDir=.*|ImageDir=$theme|" -e "s|^ScriptFile=.*|ScriptFile=$theme/abora.script|" "$theme/abora.plymouth"
-  '';
   wallpaperDir = ../../assets/wallpapers/collection;
   wallpaperThemeDir = ../../assets/wallpaper-themes;
   aboraWelcomeGui =
@@ -487,15 +473,13 @@ in
     "rd.udev.log_level=4"
     "systemd.log_level=notice"
     "rd.systemd.log_level=notice"
-    "systemd.show_status=true"
-    "rd.systemd.show_status=true"
     "vt.global_cursor_default=1"
   ];
-  boot.plymouth = {
-    enable = true;
-    theme = "abora";
-    themePackages = [ aboraPlymouthTheme ];
-  };
+  # The boot screen is bootvine: a live tree of the units systemd is still
+  # starting, from the initrd on, instead of a Plymouth splash. It sets
+  # systemd.show_status=auto itself, so systemd's own status lines don't
+  # scroll over it.
+  services.bootvine.enable = true;
 
   environment.systemPackages = (with pkgs; [
     # ── Abora installer toolchain ────────────────────────────────────────────
@@ -717,6 +701,7 @@ in
         source = ../../scripts/support/abora-hardware-test.py;
         mode = "0755";
       };
+      # Copied onto installed systems by the installer (they still use Plymouth).
       "abora/plymouth/abora.plymouth".source = ../../assets/plymouth/abora.plymouth;
       "abora/plymouth/abora.script".source = ../../assets/plymouth/abora.script;
       "abora/plymouth/abora-logo.png".source = ../../assets/plymouth/abora-logo.png;
@@ -982,12 +967,9 @@ in
     # can race with us for the terminal.
     conflicts = [ "getty@tty1.service" "autovt@tty1.service" ];
     # Start after network is up and sessions are ready.
-    # plymouth-quit.service sends the quit signal to Plymouth;
-    # we also call `plymouth quit` in ExecStartPre as a belt-and-suspenders.
     after = [
       "NetworkManager.service"
       "systemd-user-sessions.service"
-      "plymouth-quit.service"
       "getty@tty1.service"
       "autovt@tty1.service"
     ];
@@ -1004,9 +986,6 @@ in
     };
     serviceConfig = {
       Type   = "simple";
-      # Quit Plymouth before we take the TTY — avoids framebuffer race.
-      # The leading '-' tells systemd to ignore a non-zero exit code.
-      ExecStartPre  = "-${pkgs.plymouth}/bin/plymouth quit --wait";
       ExecStart     = "${pkgs.bashInteractive}/bin/bash /etc/abora/boot.sh";
       # Never restart automatically. If the installer exits or crashes, the
       # boot script drops to a live shell; restarting this service can relaunch
