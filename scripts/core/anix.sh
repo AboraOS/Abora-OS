@@ -950,6 +950,13 @@ do_set() {
         abora_error "Invalid value '${value}' — it cannot contain '\"', '\\', or '\${'."
         exit 1
     fi
+    # A newline or other control character would end the sed command that
+    # writes the value, and turn the rest of the value into sed commands of its
+    # own (sed's `e` runs a shell command, as root here).
+    if [[ "$value" == *[[:cntrl:]]* ]]; then
+        abora_error "Invalid value for ${key} — it cannot contain line breaks or other control characters."
+        exit 1
+    fi
 
     ensure_anix_file
     abora_abt_pending "anix config changes" "$config_dir" run_as_root
@@ -964,8 +971,19 @@ do_set() {
         timezone) ;;
         keyboard|keyboard.console)
             key="keyboard.console"
+            # Console keymap names: us, de-latin1, br-abnt2, fr-bepo.
+            if [[ ! "$value" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]]; then
+                abora_error "Invalid console keymap '${value}' — expected a keymap name like 'us' or 'de-latin1'."
+                exit 1
+            fi
             ;;
-        keyboard.xkb) ;;
+        keyboard.xkb)
+            # XKB layouts, comma-separated: us, us,de, latam.
+            if [[ ! "$value" =~ ^[a-z][a-z0-9_]*(,[a-z][a-z0-9_]*)*$ ]]; then
+                abora_error "Invalid keyboard layout '${value}' — expected layout codes like 'us' or 'us,de'."
+                exit 1
+            fi
+            ;;
         desktop)
             validate_desktop "$value"
             ;;
@@ -976,11 +994,20 @@ do_set() {
             case "$value" in bash|zsh|fish) ;; *) abora_error "Shell must be bash, zsh, or fish."; exit 1 ;; esac
             ;;
         gc.days)
+            if [[ ! "$value" =~ ^[0-9]+d$ ]]; then
+                abora_error "Invalid gc.days '${value}' — expected a number of days like '14d'."
+                exit 1
+            fi
             key="garbageCollect.options"
             value="--delete-older-than ${value}"
             ;;
         garbageCollect.dates|gc.dates)
             key="garbageCollect.dates"
+            # A systemd calendar spec: weekly, daily, Mon *-*-* 03:00:00.
+            if [[ ! "$value" =~ ^[A-Za-z0-9\ \*:,./~-]+$ ]]; then
+                abora_error "Invalid gc.dates '${value}' — expected a systemd calendar time like 'weekly' or 'Sun 03:00'."
+                exit 1
+            fi
             ;;
         *)
             abora_error "Unknown key: ${key}"
@@ -1017,6 +1044,15 @@ do_set() {
         run_as_root sed -i -E \
             "/^[[:space:]]*}$/i\\  anix.${key} = \"${value}\";" \
             "$anix_file"
+    fi
+
+    # Check the file instead of trusting sed: an anix.<key> line that isn't a
+    # plain "..." string (lib.mkDefault "UTC", say) is left alone by the edit
+    # above, which used to be reported as a successful change.
+    if [[ "$(read_anix_option "$key")" != "$value" ]]; then
+        abora_error "Could not set anix.${key} in ${anix_file}: its line isn't a plain anix.${key} = \"...\"; value."
+        abora_dim_line "Change it by hand to: anix.${key} = \"${value}\";"
+        exit 1
     fi
 
     abora_success "'anix.${key}' set to '${value}'"
