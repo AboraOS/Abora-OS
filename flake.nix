@@ -8,13 +8,19 @@
       url = "github:AboraOS/abora-installer";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # The boot screen: a live tree of what systemd is starting, on the console
+    # (replaces Plymouth; live ISO first).
+    bootvine = {
+      url = "git+https://codeberg.org/wvhulle/bootvine";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     calide = {
       url = "github:CaliDE-Foundation/DE?ref=codex/calide-abora-install-20261220";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
 
-  outputs = { self, nixpkgs, calide, abora-installer, ... }:
+  outputs = { self, nixpkgs, calide, abora-installer, bootvine, ... }:
     let
       system = "x86_64-linux";
       version = builtins.replaceStrings [ "\n" ] [ "" ] (builtins.readFile ./VERSION);
@@ -58,6 +64,7 @@
         modules = [
           (nixpkgs.outPath + "/nixos/modules/installer/cd-dvd/iso-image.nix")
           ./nix/profiles/live.nix
+          bootvine.nixosModules.default
 
           {
             nixpkgs = {
