@@ -87,7 +87,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       $out/share/anix/anix-module.nix
 
     Flake users can also consume this repository directly:
-      inputs.abora.url = "github:Abora-OS/Abora-OS";
+      inputs.abora.url = "github:AboraOS/Abora-OS";
       imports = [ abora.nixosModules.anix ];
       environment.systemPackages = [ abora.packages.''${pkgs.system}.anix ];
     EOF
@@ -97,7 +97,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
   meta = with lib; {
     description = "Friendly NixOS profile and rebuild helper";
-    homepage = "https://github.com/Abora-OS/Abora-OS";
+    homepage = "https://github.com/AboraOS/Abora-OS";
     license = licenses.mit;
     platforms = platforms.linux;
     mainProgram = "anix";

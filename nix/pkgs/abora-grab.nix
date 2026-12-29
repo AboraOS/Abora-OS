@@ -20,7 +20,7 @@ rustPlatform.buildRustPackage {
 
   meta = with lib; {
     description = "Install an app from whichever source has it: Nix or Lix, Flatpak, Snap";
-    homepage = "https://github.com/Abora-OS/Abora-OS";
+    homepage = "https://github.com/AboraOS/Abora-OS";
     license = licenses.mit;
     platforms = platforms.linux;
     mainProgram = "grab";

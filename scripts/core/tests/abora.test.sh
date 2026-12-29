@@ -31,9 +31,12 @@ else
 fi
 
 build_help_out="$(scripts/abora-build.sh --help 2>&1)"
+# Captured, not piped: `./abora --help | grep -q` let grep exit at the first
+# match, killing ./abora with SIGPIPE, which pipefail made a random failure.
+abora_help_out="$(./abora --help 2>&1)"
 
 if printf '%s' "$build_help_out" | grep -q 'abora build --from-source' \
-  && ./abora --help | grep -q 'anix build --from-source' \
+  && grep -q 'anix build --from-source' <<<"$abora_help_out" \
   && grep -q 'abora = mkLive "cosmic";' flake.nix \
   && grep -q 'nixosConfigurations.abora.config.system.build.toplevel' scripts/abora-build.sh \
   && grep -q 'nixosConfigurations.abora-live-cosmic.config.system.build.toplevel' scripts/abora-build.sh \
@@ -45,7 +48,7 @@ if printf '%s' "$build_help_out" | grep -q 'abora build --from-source' \
   && grep -q 'selected ref "%s" was unavailable; using branch fallback "%s"' scripts/abora-build.sh \
   && grep -q 'Abora compatibility build finished successfully' scripts/abora-build.sh \
   && grep -q 'Trying compatibility target' scripts/abora-build.sh \
-  && grep -q 'https://github.com/Abora-OS/Abora-OS.git' scripts/abora-build.sh \
+  && grep -q 'https://github.com/AboraOS/Abora-OS.git' scripts/abora-build.sh \
   && grep -q 'aboraBuild = pkgs.writeShellScriptBin "abora-build"' nix/profiles/live.nix \
   && grep -q 'aboraBuild = pkgs.writeShellScriptBin "abora-build"' nix/modules/installed-base.nix \
   && grep -q '"abora/build.sh"' nix/profiles/live.nix \

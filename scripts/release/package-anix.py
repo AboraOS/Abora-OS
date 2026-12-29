@@ -9,7 +9,8 @@ share/anix/ paths instead of relying on /etc/abora).
 The bundled bin/anix and install.sh stay shell for now because they launch
 anix.sh, which is still Bash; they move when ANIX does.
 
-Writes out/packages/anix-<anix-tag>-abora-<abora-tag>.tar.gz and prints its path.
+Writes out/packages/anix-<abora-tag>-abora-<abora-tag>.tar.gz (ANIX shares
+Abora's version; the doubled tag keeps the name the release tooling globs for) and prints its path.
 
 Environment overrides (empty counts as unset):
   ABORA_OUT_DIR      output root (default <repo>/out)
@@ -22,7 +23,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from abora_release import abora_version_tag, component_tag, env, repo_root
+from abora_release import abora_version_tag, env, repo_root
 from tarball import Entry, tree_entries, write_tar_gz
 
 EXCLUDE = (".git", "*.swp", "*.tmp")
@@ -108,7 +109,7 @@ With this repository directly:
 
 ```nix
 {
-  inputs.abora.url = "github:Abora-OS/Abora-OS";
+  inputs.abora.url = "github:AboraOS/Abora-OS";
 
   outputs = { nixpkgs, abora, ... }: {
     nixosConfigurations.my-host = nixpkgs.lib.nixosSystem {
@@ -133,7 +134,10 @@ def main() -> int:
     package_dir = Path(env("ABORA_PACKAGE_DIR") or out_dir / "packages")
 
     version_tag = abora_version_tag(repo, env("ABORA_VERSION_ID"))
-    anix_tag = component_tag(repo / "scripts/anix.sh", r"^anix_version=")
+    # ANIX is versioned with Abora (anix.sh reads $ANIX_VERSION or VERSION at
+    # run time), so its tag is the Abora tag; scraping anix.sh for a literal
+    # would only find the variable name.
+    anix_tag = version_tag
 
     for source, _, _ in REQUIRED_FILES:
         if not (repo / source).is_file():

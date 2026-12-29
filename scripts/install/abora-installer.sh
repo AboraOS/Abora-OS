@@ -4263,7 +4263,7 @@ source_build_menu() {
     printf '  %b·%b QEMU if you want to boot-test locally\n' "$CI" "$R"
     printf '\n'
     printf '  %bCommands%b\n' "${B}${CS}" "$R"
-    printf '  %bgit clone https://github.com/Abora-OS/Abora-OS.git%b\n' "$CW" "$R"
+    printf '  %bgit clone https://github.com/AboraOS/Abora-OS.git%b\n' "$CW" "$R"
     printf '  %bcd Abora-OS%b\n' "$CW" "$R"
     printf '  %bnix build .#nixosConfigurations.abora.config.system.build.toplevel%b\n' "$CW" "$R"
     printf '\n'
@@ -4905,6 +4905,10 @@ release_flake_password() {
 }
 
 release_flake_flow() {
+    # This flow runs inside the step runner (via release_source_branch) but has
+    # no steps of its own to go back to. Without this, the review offered Back,
+    # and choosing it fell through to run_install and erased the disk.
+    BACK_NAV=0
     starter_apps_bundle="none"
     gaming_enabled="no"
     release_disk
@@ -4912,6 +4916,8 @@ release_flake_flow() {
     release_flake_password
     release_preflight
     release_review
+    # Never install on anything but an explicit Install choice.
+    [[ "$STEP_RESULT" != "back" ]] || exit 1
     run_install
     page_done
 }
