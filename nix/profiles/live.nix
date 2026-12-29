@@ -140,7 +140,15 @@ let
   # The graphical installer, a preview next to the TUI. It runs as the live
   # user and starts the same install engine (/etc/abora/installer.sh --batch)
   # as root through sudo once you confirm.
+  # The live ISO has no desktop: with no display to open on, the installer
+  # starts its own one-window Wayland session (cage). Graphics drivers are off
+  # on the ISO, so both draw in software, which is plenty for an installer.
   aboraInstallGui = pkgs.writeShellScriptBin "abora-install-gui" ''
+    if [ -z "''${WAYLAND_DISPLAY:-}" ] && [ -z "''${DISPLAY:-}" ]; then
+      export WLR_RENDERER=pixman WLR_NO_HARDWARE_CURSORS=1 GSK_RENDERER=cairo
+      exec ${pkgs.cage}/bin/cage -s -- "$0" "$@"
+    fi
+    export XDG_DATA_DIRS="${pkgs.adwaita-icon-theme}/share:${pkgs.hicolor-icon-theme}/share''${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}"
     exec env \
       ABORA_INSTALLER=/etc/abora/installer.sh \
       ABORA_DESKTOP_PROFILES_LIB=/etc/abora/desktop-profiles.sh \
@@ -890,6 +898,9 @@ in
     users = [ "liveuser" "aboraos" ];
     commands = [{ command = "ALL"; options = [ "NOPASSWD" ]; }];
   }];
+
+  # Fonts for the graphical installer preview (the live ISO is otherwise console-only).
+  fonts.packages = [ pkgs.dejavu_fonts pkgs.cantarell-fonts ];
 
   # ── Installer live environment ──────────────────────────────────────────────
   # The live ISO is installer-first: tty1 is owned by the direct bash Abora
