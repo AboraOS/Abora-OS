@@ -10,23 +10,23 @@
 
 <p align="center">
   <a href="https://aboraos.org"><img src="https://img.shields.io/badge/Website-Visit-1677ff?style=for-the-badge" alt="Website"></a>
-  <a href="https://github.com/AnimatedGTVR/Abora-OS/releases"><img src="https://img.shields.io/badge/Download-Releases-238636?style=for-the-badge" alt="Download"></a>
+  <a href="https://github.com/AboraOS/Abora-OS/releases"><img src="https://img.shields.io/badge/Download-Releases-238636?style=for-the-badge" alt="Download"></a>
   <a href="docs/README.md"><img src="https://img.shields.io/badge/Documentation-Read-30363d?style=for-the-badge" alt="Documentation"></a>
   <a href="https://aboraos.org/security"><img src="https://img.shields.io/badge/Security-Center-d97706?style=for-the-badge" alt="Security"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/AnimatedGTVR/Abora-OS/stargazers">⭐ Star on GitHub</a> ·
-  <a href="https://github.com/AnimatedGTVR/Abora-OS/issues">Report a Bug</a> ·
-  <a href="https://github.com/AnimatedGTVR/Abora-OS/pulls">Contribute</a> ·
+  <a href="https://github.com/AboraOS/Abora-OS/stargazers">⭐ Star on GitHub</a> ·
+  <a href="https://github.com/AboraOS/Abora-OS/issues">Report a Bug</a> ·
+  <a href="https://github.com/AboraOS/Abora-OS/pulls">Contribute</a> ·
   <a href="docs/roadmap.md">Roadmap</a>
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Base-NixOS-5277C3?style=flat-square" alt="NixOS">
   <img src="https://img.shields.io/badge/Channels-Stable%20%7C%20Edge-30363d?style=flat-square" alt="Channels">
-  <img src="https://img.shields.io/github/v/release/AnimatedGTVR/Abora-OS?style=flat-square&amp;label=Latest%20release" alt="Latest release">
-  <a href="https://github.com/AnimatedGTVR/Abora-OS/releases"><img src="https://img.shields.io/github/downloads/AnimatedGTVR/Abora-OS/total?style=flat-square&amp;label=Total%20release%20downloads&amp;color=238636" alt="Total release asset downloads"></a>
+  <img src="https://img.shields.io/github/v/release/AboraOS/Abora-OS?style=flat-square&amp;label=Latest%20release" alt="Latest release">
+  <a href="https://github.com/AboraOS/Abora-OS/releases"><img src="https://img.shields.io/github/downloads/AboraOS/Abora-OS/total?style=flat-square&amp;label=Total%20release%20downloads&amp;color=238636" alt="Total release asset downloads"></a>
 </p>
 
 ---
@@ -90,11 +90,11 @@ The v4.2 Solstice release introduced a unified ISO. Ongoing development focuses 
 - **Rust and Go tooling** — Gradually replacing complex Shell implementations.
 - **Better diagnostics** — Clearer errors, recovery, and troubleshooting.
 
-Follow development through the [roadmap](docs/roadmap.md) and [pull requests](https://github.com/AnimatedGTVR/Abora-OS/pulls).
+Follow development through the [roadmap](docs/roadmap.md) and [pull requests](https://github.com/AboraOS/Abora-OS/pulls).
 
 ## Download Abora
 
-Get the latest released version from the [official website](https://aboraos.org) or [GitHub Releases](https://github.com/AnimatedGTVR/Abora-OS/releases).
+Get the latest released version from the [official website](https://aboraos.org) or [GitHub Releases](https://github.com/AboraOS/Abora-OS/releases).
 
 | Channel | Purpose |
 | --- | --- |
@@ -108,7 +108,7 @@ Read the [installation guide](docs/wiki/Installation.md) before installing.
 ## Build from source
 
 ```bash
-git clone https://github.com/AnimatedGTVR/Abora-OS.git
+git clone https://github.com/AboraOS/Abora-OS.git
 cd Abora-OS
 
 make doctor

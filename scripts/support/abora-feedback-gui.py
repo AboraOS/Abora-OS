@@ -17,7 +17,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk
 
 
-ISSUE_REPO = os.environ.get("ABORA_ISSUE_REPO", "Abora-OS/Abora-OS")
+ISSUE_REPO = os.environ.get("ABORA_ISSUE_REPO", "AboraOS/Abora-OS")
 LOG_LINES = 200
 
 
