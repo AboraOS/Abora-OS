@@ -102,12 +102,14 @@ def updater_sync(ctx: Context) -> None:
             "-q", '! version_lt "$(tag_base_version "$selected_ref")" "4.0"',
             stdin=c.grep_output("-A5", "release_has_welcome_config_gui", "scripts/abora-update.sh"),
         ),
-        grep("-q", 'repo_git_url="${ABORA_REPO_GIT_URL:-https://github.com/AnimatedGTVR/Abora-OS.git}"', "scripts/abora-update.sh"),
+        grep("-q", 'repo_git_url="${ABORA_REPO_GIT_URL:-https://github.com/AboraOS/Abora-OS.git}"', "scripts/abora-update.sh"),
         grep("-q", "GIT_TERMINAL_PROMPT=0", "scripts/abora-update.sh"),
         not_(grep("-rqE", "AboraProject|AboraOS-Project", "scripts/support", "scripts/install", "scripts/apps", "nix")),
         not_(grep(
             "-RIE", *SELF_EXCLUDES, "-q",
-            "github(:|\\.com/)abora-os/abora-os|abora-os/abora-os|abora-os[.]git",
+            # The old "Abora-OS" organization isn't owned by the project: anyone could register it.
+            "github(:|\\.com/)abora-os/abora-os|abora-os/abora-os|abora-os[.]git"
+            "|github(:|\\.com/)Abora-OS/|githubusercontent\\.com/Abora-OS/|[\"-]Abora-OS/Abora-OS",
             "README.md", "RELEASE_NOTES.md", "DISCORD_CHANGELOG.md", "docs", "scripts", "nix", "flake.nix", "Makefile",
         )),
         grep("-q", "scripts/abora-build.sh", "scripts/abora-update.sh"),

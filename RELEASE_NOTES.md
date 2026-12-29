@@ -3,7 +3,7 @@
 A maintenance update to Solstice. It fixes `abora update` asking for a GitHub login, adds a second update
 source, adds Back to the installer, and brings two previews: the CaliDE (BETA) desktop and Pairo.
 
-Released: **December 23, 2026** · Tag: `v4.2.5` · Channel: `stable`
+Released: **December 24, 2026** · Tag: `v4.2.5` · Channel: `stable`
 
 ## Fixed
 
@@ -20,10 +20,17 @@ Released: **December 23, 2026** · Tag: `v4.2.5` · Channel: `stable`
   repository, so it adds no delay while it's unused. `ABORA_REPO_GIT_URL` and `ABORA_REPO_GIT_URLS` still
   override both.
 - **The installer has a Back button.** Every question in the installer, and the final review, can go back to
-  the previous question, instead of a wrong pick meaning a reboot.
+  the previous question, instead of a wrong pick meaning a reboot. Installing your own flake has no Back yet:
+  its review offers only Install or Cancel.
 - **Install failures keep more evidence.** When the installed system fails to build, the install log now also
   records the target disk's free space, inodes, mount options and recent kernel errors, which tell a full or
   read-only disk apart from a build bug.
+- **Batch installs keep the timezone and keyboard you chose.** A batch install read its settings file and
+  then replaced the timezone and keymap with the live ISO's defaults (UTC, `us`). The installer now detects the
+  defaults first and lets the file override them. The interactive installer was not affected.
+- **`grab list` lists your installed apps.** `grab` treated any word it didn't know as an app name, so
+  `grab list` tried to install a package called "list". `grab list` (also `grab ls` and `grab installed`)
+  now shows what each source (Nix/Lix, Flatpak, Snap) has installed, and honors `--provider`.
 
 ## New: Pairo Testing Preview
 
@@ -210,7 +217,7 @@ files. 4.1.1 fixes the updater first so v4.2 can arrive safely.
 
 # Abora OS v4.1 Horizon
 
-![Abora OS v4.1 Horizon](https://raw.githubusercontent.com/Abora-OS/Abora-OS/edge/assets/Images/v4.1-horizon-banner.png)
+![Abora OS v4.1 Horizon](https://raw.githubusercontent.com/AboraOS/Abora-OS/edge/assets/Images/v4.1-horizon-banner.png)
 
 
 Abora OS v4.1 Horizon is the reliability-focused follow-up to Everest: a safer installer, corrected update and configuration paths, improved diagnostics, built-in community and learning tools, and a smaller ANIX language surface.
@@ -222,7 +229,7 @@ Released: **2026-10-03** · Tag: `v4.1` · Channel: `stable`
 ---
 # Highlights
 
-![Highlights](https://raw.githubusercontent.com/Abora-OS/Abora-OS/edge/assets/highlights_converted.gif)
+![Highlights](https://raw.githubusercontent.com/AboraOS/Abora-OS/edge/assets/highlights_converted.gif)
 
 Horizon includes the Everest feature set and adds:
 
@@ -267,7 +274,7 @@ Every bundle is optional.
 
 # What's New
 
-![What's New](https://raw.githubusercontent.com/Abora-OS/Abora-OS/edge/assets/whatsnew_converted.gif)
+![What's New](https://raw.githubusercontent.com/AboraOS/Abora-OS/edge/assets/whatsnew_converted.gif)
 
 ## Abora Labs
 
@@ -435,7 +442,7 @@ Horizon continues to include Limine, Plymouth, Abora wallpapers, light desktop d
 
 # Changes
 
-![Changes](https://raw.githubusercontent.com/Abora-OS/Abora-OS/edge/assets/Changes_converted.gif)
+![Changes](https://raw.githubusercontent.com/AboraOS/Abora-OS/edge/assets/Changes_converted.gif)
 
 ## `abora update`
 
@@ -570,7 +577,7 @@ Along with:
 
 # Known Issues
 
-![Known Issues](https://raw.githubusercontent.com/Abora-OS/Abora-OS/edge/assets/KnownIssues_converted.gif)
+![Known Issues](https://raw.githubusercontent.com/AboraOS/Abora-OS/edge/assets/KnownIssues_converted.gif)
 
 ## xone-dongle-firmware
 
@@ -643,7 +650,7 @@ before powering off.
 
 # Download
 
-![Download](https://raw.githubusercontent.com/Abora-OS/Abora-OS/edge/assets/download_converted.gif)
+![Download](https://raw.githubusercontent.com/AboraOS/Abora-OS/edge/assets/download_converted.gif)
 
 Horizon ships in five editions:
 

@@ -9,7 +9,7 @@ rustPlatform.buildRustPackage {
 
   meta = with lib; {
     description = "Animated Abora OS title sequence for trailers, played in a terminal";
-    homepage = "https://github.com/Abora-OS/Abora-OS";
+    homepage = "https://github.com/AboraOS/Abora-OS";
     license = licenses.mit;
     platforms = platforms.linux;
     mainProgram = "abora-trailer";
