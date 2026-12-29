@@ -145,6 +145,12 @@ let
   # on the ISO, so both draw in software, which is plenty for an installer.
   aboraInstallGui = pkgs.writeShellScriptBin "abora-install-gui" ''
     if [ -z "''${WAYLAND_DISPLAY:-}" ] && [ -z "''${DISPLAY:-}" ]; then
+      # The TUI on tty1 runs from a service, not a login session: no runtime
+      # folder of its own, and the screen is opened through seatd.
+      if [ -z "''${XDG_RUNTIME_DIR:-}" ] || [ ! -w "$XDG_RUNTIME_DIR" ]; then
+        XDG_RUNTIME_DIR="$(mktemp -d /tmp/abora-gui-XXXXXX)" || exit 1
+        export XDG_RUNTIME_DIR
+      fi
       export WLR_RENDERER=pixman WLR_NO_HARDWARE_CURSORS=1 GSK_RENDERER=cairo
       exec ${pkgs.cage}/bin/cage -s -- "$0" "$@"
     fi
@@ -898,6 +904,9 @@ in
     users = [ "liveuser" "aboraos" ];
     commands = [{ command = "ALL"; options = [ "NOPASSWD" ]; }];
   }];
+
+  # seatd lets the graphical installer preview open the screen from tty1.
+  services.seatd.enable = true;
 
   # Fonts for the graphical installer preview (the live ISO is otherwise console-only).
   fonts.packages = [ pkgs.dejavu_fonts pkgs.cantarell-fonts ];
