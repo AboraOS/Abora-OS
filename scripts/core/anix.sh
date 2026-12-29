@@ -1321,6 +1321,99 @@ Usage:
 USAGE
 }
 
+# Adds or removes one package in `anix.packages = with pkgs; [ ... ];`.
+# Prints "changed" or "unchanged". Names are compared as whole words, never as
+# patterns (a sed pattern once made "g.c" match "gcc" and "c++" match "cc"),
+# and only that one line is rewritten: comments and other lists stay as they
+# are. A list anix can't edit safely (split over several lines, set twice, or
+# holding strings or comments) is refused with an error and left untouched,
+# instead of printing success for an edit that never happened.
+edit_anix_package_list() {
+    local mode="$1" file="$2" pkg="$3"
+    local start_re='^[[:space:]]*anix\.packages[[:space:]]*='
+    local line_re='^([[:space:]]*anix\.packages[[:space:]]*=[[:space:]]*with pkgs;[[:space:]]*\[)(.*)(\];.*)$'
+    local group_re='[][(){}]'
+    local count lineno line prefix inside suffix word new_line found=0
+    local -a words=() kept=()
+
+    count="$(grep -cE "$start_re" "$file" || true)"
+    if (( count == 0 )); then
+        if [[ "$mode" == remove ]]; then
+            printf 'unchanged\n'
+            return 0
+        fi
+        write_anix_raw_option "packages" "with pkgs; [ ${pkg} ]"
+        if ! grep -qE "^[[:space:]]*anix\.packages = with pkgs; \[ ${pkg//./\\.} \];" "$file"; then
+            abora_error "Could not add anix.packages to ${file}."
+            return 1
+        fi
+        printf 'changed\n'
+        return 0
+    fi
+    if (( count > 1 )); then
+        abora_error "anix.packages is set ${count} times in ${file}."
+        abora_dim_line "Keep one 'anix.packages = with pkgs; [ ... ];' line, then try again."
+        return 1
+    fi
+
+    lineno="$(grep -nE "$start_re" "$file" | cut -d: -f1)"
+    line="$(sed -n "${lineno}p" "$file")"
+    if [[ ! "$line" =~ $line_re ]]; then
+        abora_error "anix can't edit anix.packages in ${file} safely: it isn't a one-line list."
+        abora_dim_line "Expected: anix.packages = with pkgs; [ firefox git ];"
+        abora_dim_line "Add or remove '${pkg}' by hand in ${file}, then run 'anix apply'."
+        return 1
+    fi
+    prefix="${BASH_REMATCH[1]}"
+    inside="${BASH_REMATCH[2]}"
+    suffix="${BASH_REMATCH[3]}"
+    if [[ "$inside" == *'"'* || "$inside" == *"''"* || "$inside" == *'#'* || "$inside" == *'/*'* ]] \
+        || { [[ "$mode" == remove ]] && [[ "$inside" =~ $group_re ]]; }; then
+        abora_error "anix can't edit anix.packages in ${file} safely: it holds more than package names."
+        abora_dim_line "Add or remove '${pkg}' by hand in ${file}, then run 'anix apply'."
+        return 1
+    fi
+
+    read -ra words <<<"$inside"
+    for word in "${words[@]}"; do
+        if [[ "$word" == "$pkg" ]]; then
+            found=1
+        else
+            kept+=("$word")
+        fi
+    done
+    if [[ "$mode" == add ]]; then
+        (( found )) && { printf 'unchanged\n'; return 0; }
+        kept=("${words[@]}" "$pkg")
+    else
+        (( found )) || { printf 'unchanged\n'; return 0; }
+    fi
+
+    new_line="${prefix} "
+    (( ${#kept[@]} )) && new_line+="${kept[*]} "
+    new_line+="$suffix"
+    # Escape the sed replacement: \ & and the @ delimiter.
+    new_line="${new_line//\\/\\\\}"
+    new_line="${new_line//&/\\&}"
+    new_line="${new_line//@/\\@}"
+    run_as_root sed -i "${lineno}s@.*@${new_line}@" "$file"
+
+    # Check the result instead of trusting sed's exit status.
+    line="$(sed -n "${lineno}p" "$file")"
+    found=0
+    if [[ "$line" =~ $line_re ]]; then
+        read -ra words <<<"${BASH_REMATCH[2]}"
+        for word in "${words[@]}"; do
+            [[ "$word" == "$pkg" ]] && found=1
+        done
+    fi
+    if [[ "$mode" == add && $found == 0 ]] || [[ "$mode" == remove && $found == 1 ]]; then
+        abora_error "Could not ${mode} ${pkg} in ${file}. Check its anix.packages line by hand."
+        return 1
+    fi
+    printf 'changed\n'
+}
+
 do_package() {
     local action="${1:-}"
     local pkg="${2:-}"
@@ -1341,7 +1434,11 @@ do_package() {
         package_usage >&2
         exit 1
     fi
-    if [[ ! "$pkg" =~ ^[A-Za-z0-9._+-]+$ ]]; then
+    # Only a Nix attribute path can sit bare in `with pkgs; [ ... ]`:
+    # firefox, python3, kdePackages.kate. Anything else (c++, 3d, a..b) would
+    # make anix.nix fail to evaluate on the next `anix apply`.
+    local name_re='^[A-Za-z_][A-Za-z0-9_-]*(\.[A-Za-z_][A-Za-z0-9_-]*)*$'
+    if [[ ! "$pkg" =~ $name_re ]]; then
         abora_error "Invalid package name: ${pkg}"
         exit 1
     fi
@@ -1350,46 +1447,25 @@ do_package() {
     abora_abt_pending "anix config changes" "$config_dir" run_as_root
     file="$anix_file"
     case "$action" in
-        add)
-            # (^|[[:space:]]) is not a real word-boundary check: ^ anchors to
-            # the start of the whole line, not to right after "[", so a
-            # package sitting immediately against "[" with no space would
-            # slip past this duplicate check and get appended again. Not
-            # reachable through this tool's own writes today (every write
-            # path already inserts a leading space), but this is the correct
-            # general form regardless: an optional run of non-"]" characters
-            # ending in whitespace before the name, so the name can sit right
-            # after "[" or after any other package.
-            if grep -Eq "anix\\.packages = with pkgs; \\[([^]]*[[:space:]])?${pkg}([[:space:]]|\\])" "$file"; then
-                # abora_success below used to run unconditionally after this
-                # if/elif/else, so this branch printed both "already in
-                # anix.packages" and a false "Added package" success message
-                # for a no-op. Return here instead so only the warning shows.
-                abora_warn "${pkg} is already in anix.packages"
-                abora_dim_line "Run 'anix apply' to rebuild."
-                printf '\n'
-                return 0
-            elif grep -Eq "^[[:space:]]*anix\\.packages[[:space:]]*=[[:space:]]*with pkgs; \\[" "$file"; then
-                run_as_root sed -i -E "s|^([[:space:]]*anix\\.packages[[:space:]]*=[[:space:]]*with pkgs; \\[)(.*)(\\];)|\\1\\2 ${pkg} \\3|" "$file"
-            else
-                write_anix_raw_option "packages" "with pkgs; [ ${pkg} ]"
-            fi
-            abora_success "Added package: ${pkg}"
-            ;;
-        remove|rm)
-            # Was using | as both the sed delimiter and the regex alternation
-            # operator inside the pattern ([[:space:]]|\]) -- sed has no way
-            # to tell those apart, so this always failed with "unknown
-            # option to 's'" and the exit status was never checked, meaning
-            # every "anix package remove" silently did nothing while still
-            # printing success. @ doesn't appear in package names (validated
-            # above against ^[A-Za-z0-9._+-]+$) or the rest of the pattern,
-            # so it's a safe delimiter here.
-            if ! run_as_root sed -i -E "s@([[:space:][])${pkg}([[:space:]]|\])@\1\2@g; s@[[:space:]]+\]@ \]@g" "$file"; then
-                abora_error "Failed to remove package: ${pkg}"
-                exit 1
-            fi
-            abora_success "Removed package if present: ${pkg}"
+        add|remove|rm)
+            [[ "$action" == rm ]] && action=remove
+            local result
+            result="$(edit_anix_package_list "$action" "$file" "$pkg")" || exit 1
+            case "$action:$result" in
+                add:unchanged)
+                    abora_warn "${pkg} is already in anix.packages"
+                    abora_dim_line "Run 'anix apply' to rebuild."
+                    printf '\n'
+                    return 0
+                    ;;
+                add:*) abora_success "Added package: ${pkg}" ;;
+                remove:unchanged)
+                    abora_warn "${pkg} is not in anix.packages; nothing to remove"
+                    printf '\n'
+                    return 0
+                    ;;
+                remove:*) abora_success "Removed package: ${pkg}" ;;
+            esac
             ;;
         *)
             package_usage >&2
