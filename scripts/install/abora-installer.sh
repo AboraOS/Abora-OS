@@ -3566,9 +3566,12 @@ progress_line() {
     empty=$(( width - filled ))
     printf '  '
     printf '%b' "$CW"
-    printf '%*s' "$filled" '' | tr ' ' '█'
+    # Not tr: it works byte by byte, and █ and ░ are 3 bytes each, so it
+    # printed broken characters.
+    local i
+    for ((i = 0; i < filled; i++)); do printf '█'; done
     printf '%b' "$CG"
-    printf '%*s' "$empty" '' | tr ' ' '░'
+    for ((i = 0; i < empty; i++)); do printf '░'; done
     printf '%b  %b%3d%%%b  %b%s%b\n' "$R" "${B}${CS}" "$percent" "$R" "$CC" "$label" "$R"
 }
 
