@@ -145,8 +145,9 @@ if PATH="/usr/bin:/bin" \
   ABORA_UI_LIB="$repo_dir/scripts/abora-ui.sh" \
   bash scripts/abora-gaming.sh bigpicture off >/dev/null 2>&1 \
   && grep -q 'abora.gaming.bigPictureShortcut = false;' "$tmp_gaming_module" \
-  && bash scripts/abora-gaming.sh help 2>&1 | grep -q 'abora gaming big-picture' \
-  && bash scripts/abora-gaming.sh help 2>&1 | grep -q 'abora gaming steam on|off'; then
+  && _gaming_help="$(bash scripts/abora-gaming.sh help 2>&1)" \
+  && grep -q 'abora gaming big-picture' <<<"$_gaming_help" \
+  && grep -q 'abora gaming steam on|off' <<<"$_gaming_help"; then
   pass "runtime: abora gaming exposes friendly Big Picture commands"
 else
   fail "runtime: abora gaming exposes friendly Big Picture commands"
