@@ -4,7 +4,7 @@
 import gi
 gi.require_version('Gtk', '4.0')
 gi.require_version('Adw', '1')
-from gi.repository import Gtk, Adw, GLib
+from gi.repository import Gtk, Adw, Gdk, GLib
 
 import os
 import re
@@ -135,6 +135,66 @@ def run_in_terminal(command: list[str]):
     subprocess.Popen(launcher + command)
 
 
+def run_in_terminal_and_wait(command: str):
+    """For the tour's "Try it" buttons: run a command in a terminal and keep
+    the window open afterwards, so its output can be read."""
+    run_in_terminal(['bash', '-c', command + '; printf "\\nPress Enter to close. "; read -r _'])
+
+
+# The Get Started tour, one page each: (icon, title, text, commands).
+# Each command is (command, what it does, whether "Try it" may run it).
+# Only commands that change nothing get a "Try it" button.
+TOUR = [
+    ('emblem-system-symbolic', 'Your whole system is one recipe',
+     'Abora is built on NixOS. Instead of changing your system piece by piece, '
+     'everything about it (apps, settings, desktop, services) is written down in '
+     'one configuration in /etc/nixos. Abora builds your system from that recipe.\n\n'
+     'Change the recipe, rebuild, and you get a new version of your system. '
+     'The old version is kept.',
+     []),
+    ('utilities-terminal-symbolic', 'Meet anix',
+     'anix is Abora\'s helper for that recipe. You don\'t need to learn the Nix '
+     'language to use it: anix writes the settings for you, builds the system, '
+     'and keeps track of what changed.',
+     [('anix gui', 'Menus for everything anix does', True),
+      ('anix status', 'What your system is running right now', True),
+      ('anix learn', 'A short cheat sheet of the commands', True)]),
+    ('preferences-other-symbolic', 'Changing settings',
+     'Simple settings live in anix.nix. Change them with anix, then apply: '
+     'Abora builds the new system and switches to it.',
+     [('anix set hostname my-pc', 'Change a setting (also timezone, keyboard, desktop, wallpaper)', False),
+      ('anix enable bluetooth', 'Turn a feature on (or off with anix disable)', False),
+      ('anix apply', 'Build and switch to your changes', False)]),
+    ('system-software-install-symbolic', 'Installing apps',
+     'There are a few ways to get an app, from quick to permanent.',
+     [('grab firefox', 'Quickest: finds the app in Nix, Flatpak or Snap and installs it', False),
+      ('anix package install hello', 'Just for you, right away, no rebuild', False),
+      ('anix package add hello', 'For the whole system, permanently (arrives with anix apply)', False)]),
+    ('document-save-symbolic', 'Snapshots and undo',
+     'Every rebuild is a new generation, and the old ones stay on the boot menu. '
+     'If an update or a change breaks something, restart and pick an older '
+     'entry, or roll back from here.\n\n'
+     'anix can also save snapshots of your configuration itself, so you can '
+     'see what changed and go back.',
+     [('anix save "before trying things"', 'Save a snapshot of your configuration', False),
+      ('anix generations', 'List the system versions you can go back to', True),
+      ('anix rollback nix', 'Go back to the previous version', False)]),
+    ('help-browser-symbolic', 'When something goes wrong',
+     'Start with the doctor: it checks your system and explains what it finds. '
+     'If you need help from someone, the support report collects what they need '
+     '(with private details removed).',
+     [('anix doctor', 'Check your system and explain any problems', True),
+      ('abora recovery', 'Rollback and repair tools', False),
+      ('abora support-report', 'A report to share when asking for help', False)]),
+    ('emblem-default-symbolic', 'Keep going',
+     'You\'re ready. Keep Abora up to date from the Home tab or with abora update. '
+     'If you\'re curious about what\'s behind the recipe, the Learn Nix course '
+     'teaches the basics in six short lessons.',
+     [('abora update', 'Update Abora OS', False),
+      ('abora-learn', 'Open the Learn Nix / NixOS course', True)]),
+]
+
+
 def logo_widget(size: int = 64) -> Gtk.Widget:
     if Path(LOGO_FILE).exists():
         img = Gtk.Image.new_from_file(LOGO_FILE)
@@ -191,6 +251,7 @@ class WelcomeWindow(Adw.ApplicationWindow):
         toolbar.add_bottom_bar(switcher_bar)
 
         self._stack.add_titled_with_icon(self._build_home_tab(), 'home', 'Home', 'user-home-symbolic')
+        self._stack.add_titled_with_icon(self._build_tour_tab(), 'tour', 'Get Started', 'starred-symbolic')
         self._stack.add_titled_with_icon(self._build_system_tab(), 'system', 'System', 'preferences-system-symbolic')
 
         self.connect('close-request', self._on_close)
@@ -204,9 +265,15 @@ class WelcomeWindow(Adw.ApplicationWindow):
         title = Gtk.Label(label='Welcome to Abora OS')
         title.add_css_class('title-1')
         header.append(title)
-        subtitle = Gtk.Label(label='A few useful first steps.')
+        subtitle = Gtk.Label(label='New here? The tour shows how Abora works and the few commands worth knowing.',
+                             wrap=True, justify=Gtk.Justification.CENTER)
         subtitle.add_css_class('dim-label')
         header.append(subtitle)
+        tour = Gtk.Button(label='Take the Tour', halign=Gtk.Align.CENTER, margin_top=8)
+        tour.add_css_class('suggested-action')
+        tour.add_css_class('pill')
+        tour.connect('clicked', lambda *_: self._stack.set_visible_child_name('tour'))
+        header.append(tour)
         box.append(header)
 
         self._startup_switch = Gtk.Switch(valign=Gtk.Align.CENTER)
@@ -240,6 +307,83 @@ class WelcomeWindow(Adw.ApplicationWindow):
         box.append(button_row)
 
         return scroller
+
+    def _build_tour_tab(self) -> Gtk.Widget:
+        """The Get Started tour: one page per idea, swiped or stepped through
+        with Back and Next, with dots showing where you are."""
+        self._carousel = Adw.Carousel(vexpand=True, allow_scroll_wheel=False)
+        for icon, title, text, commands in TOUR:
+            self._carousel.append(self._tour_page(icon, title, text, commands))
+
+        dots = Adw.CarouselIndicatorDots(carousel=self._carousel)
+        self._tour_back = Gtk.Button(label='Back')
+        self._tour_back.connect('clicked', lambda *_: self._tour_step(-1))
+        self._tour_next = Gtk.Button(label='Next')
+        self._tour_next.add_css_class('suggested-action')
+        self._tour_next.connect('clicked', lambda *_: self._tour_step(1))
+        nav = Gtk.CenterBox(margin_top=6, margin_bottom=12, margin_start=12, margin_end=12)
+        nav.set_start_widget(self._tour_back)
+        nav.set_center_widget(dots)
+        nav.set_end_widget(self._tour_next)
+        self._carousel.connect('page-changed', lambda *_: self._tour_update_buttons())
+        self._tour_update_buttons()
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        box.append(self._carousel)
+        box.append(nav)
+        return box
+
+    def _tour_page(self, icon: str, title: str, text: str, commands) -> Gtk.Widget:
+        box, scroller = self._tab_page()
+        scroller.set_hexpand(True)
+        header = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        image = Gtk.Image.new_from_icon_name(icon)
+        image.set_pixel_size(56)
+        image.add_css_class('accent')
+        header.append(image)
+        heading = Gtk.Label(label=title, wrap=True, justify=Gtk.Justification.CENTER)
+        heading.add_css_class('title-2')
+        header.append(heading)
+        body = Gtk.Label(label=text, wrap=True, xalign=0)
+        header.append(body)
+        box.append(header)
+        if commands:
+            group = Adw.PreferencesGroup(title='Try these')
+            for command, what, safe in commands:
+                group.add(self._command_row(command, what, safe))
+            box.append(group)
+        return scroller
+
+    def _command_row(self, command: str, what: str, safe: bool) -> Gtk.Widget:
+        row = Adw.ActionRow(title='<tt>' + GLib.markup_escape_text(command) + '</tt>',
+                            subtitle=GLib.markup_escape_text(what))
+        copy = Gtk.Button(icon_name='edit-copy-symbolic', valign=Gtk.Align.CENTER, tooltip_text='Copy')
+        copy.add_css_class('flat')
+        copy.connect('clicked', lambda *_: self._copy(command))
+        row.add_suffix(copy)
+        if safe:
+            run = Gtk.Button(label='Try it', valign=Gtk.Align.CENTER)
+            run.connect('clicked', lambda *_: run_in_terminal_and_wait(command))
+            row.add_suffix(run)
+        return row
+
+    def _copy(self, text: str):
+        clipboard = self.get_display().get_clipboard() if self.get_display() else Gdk.Display.get_default().get_clipboard()
+        clipboard.set_content(Gdk.ContentProvider.new_for_value(text))
+
+    def _tour_step(self, delta: int):
+        index = round(self._carousel.get_position()) + delta
+        if index >= self._carousel.get_n_pages():
+            self._stack.set_visible_child_name('home')
+            return
+        index = max(0, index)
+        self._carousel.scroll_to(self._carousel.get_nth_page(index), True)
+
+    def _tour_update_buttons(self):
+        index = round(self._carousel.get_position())
+        last = index >= self._carousel.get_n_pages() - 1
+        self._tour_back.set_sensitive(index > 0)
+        self._tour_next.set_label('Done' if last else 'Next')
 
     def _build_system_tab(self) -> Gtk.Widget:
         box, scroller = self._tab_page()
