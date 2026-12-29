@@ -1,5 +1,25 @@
 {
   "nodes": {
+    "abora-installer": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798526594,
+        "narHash": "sha256-XZs/N/OfMVasDno7O3AAek4PiikVa+KvBrXZhkffHR4=",
+        "owner": "AboraOS",
+        "repo": "abora-installer",
+        "rev": "3ffd6c97b8861ca5b2df3c623bd563df7f71ebb1",
+        "type": "github"
+      },
+      "original": {
+        "owner": "AboraOS",
+        "repo": "abora-installer",
+        "type": "github"
+      }
+    },
     "calide": {
       "inputs": {
         "godbus": "godbus",
@@ -76,6 +96,7 @@
     },
     "root": {
       "inputs": {
+        "abora-installer": "abora-installer",
         "calide": "calide",
         "nixpkgs": "nixpkgs"
       }

@@ -3,13 +3,18 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    # The graphical installer (Abora 5 preview); the TUI is still the default.
+    abora-installer = {
+      url = "github:AboraOS/abora-installer";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     calide = {
       url = "github:CaliDE-Foundation/DE?ref=codex/calide-abora-install-20261220";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
 
-  outputs = { self, nixpkgs, calide, ... }:
+  outputs = { self, nixpkgs, calide, abora-installer, ... }:
     let
       system = "x86_64-linux";
       version = builtins.replaceStrings [ "\n" ] [ "" ] (builtins.readFile ./VERSION);
@@ -25,6 +30,7 @@
         abora-desktop-preview = final.callPackage ./nix/pkgs/desktop-preview.nix {};
         abora-hardware-test = final.callPackage ./nix/pkgs/hardware-test.nix {};
         abora-installer = final.callPackage ./nix/pkgs/abora-installer.nix {};
+        abora-installer-gui = abora-installer.packages.${final.stdenv.hostPlatform.system}.abora-installer-gui;
         abora-trailer = final.callPackage ./nix/pkgs/abora-trailer.nix {};
         pairo = final.callPackage ./nix/pkgs/pairo.nix {};
       };

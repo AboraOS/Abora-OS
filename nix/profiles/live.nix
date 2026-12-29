@@ -137,6 +137,34 @@ let
       ABORA_RELEASE_STAGE=${releaseStage} \
       ${installerRunner} "$@"
   '';
+  # The graphical installer, a preview next to the TUI. It runs as the live
+  # user and starts the same install engine (/etc/abora/installer.sh --batch)
+  # as root through sudo once you confirm.
+  aboraInstallGui = pkgs.writeShellScriptBin "abora-install-gui" ''
+    exec env \
+      ABORA_INSTALLER=/etc/abora/installer.sh \
+      ABORA_DESKTOP_PROFILES_LIB=/etc/abora/desktop-profiles.sh \
+      ABORA_APP_CATALOG_LIB=/etc/abora/app-catalog.sh \
+      ABORA_EDITION="''${ABORA_EDITION:-${selectedEdition.id}}" \
+      ABORA_DEFAULT_DESKTOP="''${ABORA_DEFAULT_DESKTOP:-${selectedEdition.desktop}}" \
+      ABORA_RELEASE_STAGE=${releaseStage} \
+      ${pkgs.abora-installer-gui}/bin/abora-installer-gui "$@"
+  '';
+  aboraInstallGuiDesktopPkg = pkgs.runCommandLocal "abora-install-gui-desktop" { } ''
+    mkdir -p "$out/share/applications"
+    cat > "$out/share/applications/abora-install-gui.desktop" <<'EOF'
+    [Desktop Entry]
+    Type=Application
+    Name=Install Abora OS (graphical preview)
+    Comment=The new graphical installer. The terminal installer is still the default.
+    Icon=system-software-install
+    Exec=abora-install-gui
+    Terminal=false
+    Categories=System;
+    Keywords=install;installer;setup;abora;
+    StartupNotify=true
+    EOF
+  '';
   aboraSetup = pkgs.writeShellScriptBin "abora-setup" ''
     exec ${aboraInstall}/bin/abora-install "$@"
   '';
@@ -481,6 +509,8 @@ in
     aboraSessionSetup
     aboraSetup
     aboraSetupDesktopPkg
+    aboraInstallGui
+    aboraInstallGuiDesktopPkg
     aboraSupportReport
     aboraUpdate
     aboraWelcome
