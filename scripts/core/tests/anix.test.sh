@@ -1264,4 +1264,80 @@ else
   fail "runtime: anix nixos leaves a hand-written flake.nix alone"
 fi
 
+# ── anix package add/remove edit only the anix.packages list ──────────────────
+# Regressions for the old sed edits: "." and "+" in a name worked as regex
+# operators, a multi-line list was silently left alone while add printed
+# success, and remove changed comments and other package lists too.
+tmp_pkg="$tmp_ok/anix-package"
+mkdir -p "$tmp_pkg"
+pkg_run() {
+  ANIX_NO_SUDO=1 ANIX_ASSUME_YES=1 ABT_STATE_DIR="$tmp_pkg/abt" \
+    ABORA_UI_LIB="$tmp_empty/missing-ui.sh" \
+    ANIX_CONFIG_FILE="$tmp_pkg/anix.nix" ANIX_SYSTEM_CONFIG="$tmp_pkg" \
+    scripts/anix.sh package "$@" 2>&1
+}
+pkg_file() { printf '{ pkgs, ... }:\n{\n%b}\n' "$1" > "$tmp_pkg/anix.nix"; }
+pkg_expect() { printf '{ pkgs, ... }:\n{\n%b}\n' "$1" | cmp -s - "$tmp_pkg/anix.nix"; }
+
+pkg_file '  anix.packages = with pkgs; [ gcc vim ];\n'
+if pkg_run remove g.c >/dev/null && pkg_expect '  anix.packages = with pkgs; [ gcc vim ];\n' \
+  && pkg_run add g.c >/dev/null && pkg_expect '  anix.packages = with pkgs; [ gcc vim g.c ];\n'; then
+  pass "runtime: anix package treats a dotted name literally (g.c is not gcc)"
+else
+  fail "runtime: anix package treats a dotted name literally (g.c is not gcc)"
+fi
+
+pkg_file '  anix.packages = with pkgs; [ cc vim ];\n'
+_pkg_rc=0; pkg_run remove 'c++' >/dev/null || _pkg_rc=$?
+if [[ "$_pkg_rc" -ne 0 ]] && pkg_expect '  anix.packages = with pkgs; [ cc vim ];\n'; then
+  pass "runtime: anix package rejects names that aren't Nix attributes (c++)"
+else
+  fail "runtime: anix package rejects names that aren't Nix attributes (c++)"
+fi
+
+pkg_file '  ## put git here\n  anix.packages = with pkgs; [ git curl ];\n  environment.systemPackages = with pkgs; [ git curl ];\n  anix.fonts = with pkgs; [ noto   ];\n'
+if pkg_run remove git >/dev/null \
+  && pkg_expect '  ## put git here\n  anix.packages = with pkgs; [ curl ];\n  environment.systemPackages = with pkgs; [ git curl ];\n  anix.fonts = with pkgs; [ noto   ];\n'; then
+  pass "runtime: anix package remove changes only the anix.packages list"
+else
+  fail "runtime: anix package remove changes only the anix.packages list"
+fi
+
+pkg_file '  anix.packages = with pkgs; [\n    firefox\n  ];\n'
+_pkg_rc=0; _pkg_out="$(pkg_run add vim)" || _pkg_rc=$?
+if [[ "$_pkg_rc" -ne 0 ]] && grep -q "isn't a one-line list" <<<"$_pkg_out" && ! grep -q "Added package" <<<"$_pkg_out" \
+  && pkg_expect '  anix.packages = with pkgs; [\n    firefox\n  ];\n'; then
+  pass "runtime: anix package add refuses a multi-line list instead of claiming success"
+else
+  fail "runtime: anix package add refuses a multi-line list instead of claiming success"
+fi
+
+pkg_file '  anix.packages = with pkgs; [ vim kdePackages.kate vim ];\n'
+if pkg_run add git | grep -q "Added package: git" \
+  && pkg_run add git | grep -q "already in anix.packages" \
+  && pkg_run remove htop | grep -q "not in anix.packages" \
+  && pkg_run remove vim >/dev/null && pkg_run remove kdePackages.kate >/dev/null \
+  && pkg_expect '  anix.packages = with pkgs; [ git ];\n' \
+  && pkg_run remove git >/dev/null && pkg_expect '  anix.packages = with pkgs; [ ];\n'; then
+  pass "runtime: anix package add/remove: duplicates, dotted names, emptying the list"
+else
+  fail "runtime: anix package add/remove: duplicates, dotted names, emptying the list"
+fi
+
+pkg_file '  anix.enable = true;\n'
+if pkg_run remove vim | grep -q "not in anix.packages" && pkg_run add git >/dev/null \
+  && pkg_expect '  anix.enable = true;\n  anix.packages = with pkgs; [ git ];\n'; then
+  pass "runtime: anix package add creates anix.packages when there is none"
+else
+  fail "runtime: anix package add creates anix.packages when there is none"
+fi
+
+pkg_file '  anix.packages = with pkgs; [ a ];\n  anix.packages = with pkgs; [ b ];\n'
+_pkg_rc=0; pkg_run add git >/dev/null || _pkg_rc=$?
+if [[ "$_pkg_rc" -ne 0 ]] && pkg_expect '  anix.packages = with pkgs; [ a ];\n  anix.packages = with pkgs; [ b ];\n'; then
+  pass "runtime: anix package refuses when anix.packages is set twice"
+else
+  fail "runtime: anix package refuses when anix.packages is set twice"
+fi
+
 testlib_finish
