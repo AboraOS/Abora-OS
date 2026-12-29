@@ -11,6 +11,9 @@ let
     export GI_TYPELIB_PATH="${giPath}''${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
     export LD_LIBRARY_PATH="${libraryPath}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
     export GSK_RENDERER="''${GSK_RENDERER:-cairo}"
+    # The light-theme session setup exports GTK_THEME=Adwaita for older GTK
+    # apps; libadwaita apps then lose their own styling, so don't pass it on.
+    unset GTK_THEME
     exec ${python}/bin/python3 ${source} ${mode} "$@"
   '';
   learn = command "abora-learn" "learn";

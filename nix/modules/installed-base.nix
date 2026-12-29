@@ -188,6 +188,9 @@ let
     export LD_LIBRARY_PATH="${aboraGuiLibPath}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
     export ABORA_UPDATE_SCRIPT="''${ABORA_UPDATE_SCRIPT:-/etc/abora/update.sh}"
     export GSK_RENDERER="''${GSK_RENDERER:-cairo}"
+    # The light-theme session setup exports GTK_THEME=Adwaita for older GTK
+    # apps; libadwaita apps then lose their own styling, so don't pass it on.
+    unset GTK_THEME
     export GDK_BACKEND="''${GDK_BACKEND:-wayland,x11}"
     exec ${aboraGuiPython}/bin/python3 /etc/abora/welcome-gui.py "$@"
   '';
@@ -196,6 +199,9 @@ let
     export LD_LIBRARY_PATH="${aboraGuiLibPath}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
     export ABORA_CONFIG_SCRIPT="''${ABORA_CONFIG_SCRIPT:-/etc/abora/config.sh}"
     export GSK_RENDERER="''${GSK_RENDERER:-cairo}"
+    # The light-theme session setup exports GTK_THEME=Adwaita for older GTK
+    # apps; libadwaita apps then lose their own styling, so don't pass it on.
+    unset GTK_THEME
     export GDK_BACKEND="''${GDK_BACKEND:-wayland,x11}"
     exec ${aboraGuiPython}/bin/python3 /etc/abora/config-gui.py "$@"
   '';
@@ -219,6 +225,9 @@ let
     export ABORA_APPS_SCRIPT="''${ABORA_APPS_SCRIPT:-/etc/abora/apps.sh}"
     export ABORA_APP_CATALOG="''${ABORA_APP_CATALOG:-/etc/abora/app-catalog.sh}"
     export GSK_RENDERER="''${GSK_RENDERER:-cairo}"
+    # The light-theme session setup exports GTK_THEME=Adwaita for older GTK
+    # apps; libadwaita apps then lose their own styling, so don't pass it on.
+    unset GTK_THEME
     export GDK_BACKEND="''${GDK_BACKEND:-wayland,x11}"
     exec ${aboraGuiPython}/bin/python3 /etc/abora/gaming-welcome-gui.py "$@"
   '';
