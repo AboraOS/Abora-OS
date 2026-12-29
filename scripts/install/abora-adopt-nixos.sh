@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-repo_url="${ABORA_REPO_URL:-https://github.com/Abora-OS/Abora-OS.git}"
+repo_url="${ABORA_REPO_URL:-https://github.com/AboraOS/Abora-OS.git}"
 config_dir="${ABORA_SYSTEM_CONFIG:-/etc/nixos}"
 script_dir="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo_dir="$script_dir"
@@ -24,7 +24,7 @@ path instead -- by default that's a dry run; pass --apply to copy Abora
 modules into the existing NixOS config and add a tiny import file.
 
 Examples:
-  git clone https://github.com/Abora-OS/Abora-OS.git
+  git clone https://github.com/AboraOS/Abora-OS.git
   cd Abora-OS
   ./abora adopt-nixos
   sudo ./abora adopt-nixos --apply
@@ -429,7 +429,7 @@ elif [[ -f "$flake_nix" ]]; then
   printf '  modules = [ ./configuration.nix ./abora-adopt.nix ];\n'
   printf '\nOr skip the copied files and use Abora as a flake input, updated with\n'
   printf '`nix flake update abora`:\n'
-  printf '  inputs.abora.url = "github:Abora-OS/Abora-OS";\n'
+  printf '  inputs.abora.url = "github:AboraOS/Abora-OS";\n'
   printf '  modules = [ ./configuration.nix abora.nixosModules.default ];\n'
 else
   printf '\nNo configuration.nix or flake.nix found in %s.\n' "$config_dir"

@@ -112,12 +112,15 @@ config_dir="${ABORA_SYSTEM_CONFIG:-/etc/nixos}"
 command_name="${ABORA_UPDATE_COMMAND:-$(basename "$0")}"
 # Only use project-owned remotes by default: list_release_tags() and the clone
 # below install from whichever URL answers first, so an unowned name would be
-# an update channel anyone could register. GitHub currently publishes Abora at
-# AnimatedGTVR/Abora-OS; the former Abora-OS organization URL is not
-# accessible. XenoTechWorks (owned by the Abora maintainer) is the fallback in
-# case the repository moves there. Explicit mirror overrides remain supported.
-repo_git_url="${ABORA_REPO_GIT_URL:-https://github.com/AnimatedGTVR/Abora-OS.git}"
+# an update channel anyone could register. Abora lives in the AboraOS
+# organization; AnimatedGTVR/Abora-OS, its old home, redirects there and stays
+# as a fallback (the maintainer's own account). The former "Abora-OS"
+# organization name is NOT owned by the project and must never be used.
+# XenoTechWorks (owned by the Abora maintainer) is a last fallback in case the
+# repository moves there. Explicit mirror overrides remain supported.
+repo_git_url="${ABORA_REPO_GIT_URL:-https://github.com/AboraOS/Abora-OS.git}"
 repo_git_default_urls=(
+    https://github.com/AboraOS/Abora-OS.git
     https://github.com/AnimatedGTVR/Abora-OS.git
     https://github.com/XenoTechWorks/Abora-OS.git
 )

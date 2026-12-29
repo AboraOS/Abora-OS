@@ -21,7 +21,7 @@ rustPlatform.buildRustPackage {
 
   meta = with lib; {
     description = "Shape validation for ANIX Plan JSON, and ANIX Native to Plan JSON";
-    homepage = "https://github.com/Abora-OS/Abora-OS";
+    homepage = "https://github.com/AboraOS/Abora-OS";
     license = licenses.mit;
     platforms = platforms.linux;
     mainProgram = "abora-plan-tool";
