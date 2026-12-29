@@ -7,11 +7,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798531432,
-        "narHash": "sha256-GJa+xfV8M4m/dYUuS6Ne5XfZCg3zyr7L5D0A46AC/V8=",
+        "lastModified": 1798532974,
+        "narHash": "sha256-JC+EU4C7pp4QowFgtUh/D/+6YaRdZ3g9BsSjgBdA0iE=",
         "owner": "AboraOS",
         "repo": "abora-installer",
-        "rev": "095fb4a5c77b1fdf355e22f7509b90f35a53b2cc",
+        "rev": "1e989ff7a809392b72d061e144ca0d9012886180",
         "type": "github"
       },
       "original": {
