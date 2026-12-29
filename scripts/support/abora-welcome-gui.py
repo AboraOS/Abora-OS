@@ -186,7 +186,7 @@ TOUR = [
      [('anix doctor', 'Check your system and explain any problems', True),
       ('abora recovery', 'Rollback and repair tools', False),
       ('abora support-report', 'A report to share when asking for help', False)]),
-    ('emblem-default-symbolic', 'Keep going',
+    ('object-select-symbolic', 'Keep going',
      'You\'re ready. Keep Abora up to date from the Home tab or with abora update. '
      'If you\'re curious about what\'s behind the recipe, the Learn Nix course '
      'teaches the basics in six short lessons.',
